@@ -34,13 +34,26 @@
       "author": "k1ng_op <641266820187160576> (https://github.com/k1ng0p \"GitHub\")",
       "icon": "DenyIcon",
       "channels": {
-        "latest": "1.0.0"
+        "latest": "1.0.1"
       },
       "versions": {
         "1.0.0": {
           "url": "https://k1ng0p.github.io/Valenced-Plugins-by-k1ng0p/pool/k1ngop.block-detector@1.0.0.zip",
           "sha256": "2243245212fddfa63ab87a759157eca286d5a24002d943cabe912ab5bd336f50",
           "size": 20662,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.0.1": {
+          "url": "https://k1ng0p.github.io/Valenced-Plugins-by-k1ng0p/pool/k1ngop.block-detector@1.0.1.zip",
+          "sha256": "fffd5119347dadf2d489689a3f7c98eb687be0865455b0994af08208b5cc42da",
+          "size": 20616,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"

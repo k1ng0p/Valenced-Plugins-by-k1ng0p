@@ -2,6 +2,7 @@
   "format": 1,
   "name": "k1ng_op Plugins",
   "description": "Stuff I’ve made and ported for Valenced",
+  "icon": "CrownIcon",
   "plugins": {
     "k1ngop.better-friend-list": {
       "name": "Better Friend List",
@@ -16,6 +17,30 @@
           "url": "https://k1ng0p.github.io/Valenced-Plugins-by-k1ng0p/pool/k1ngop.better-friend-list@1.0.0.zip",
           "sha256": "aa76104b236bca3b6180536056ac1989ee8cf92beac9840fe584a02a5b2f7ec1",
           "size": 2325,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "k1ngop.block-detector": {
+      "name": "Block Detector",
+      "description": "Shows who has blocked you and warns before you share voice or a group DM with them.",
+      "author": "k1ng_op <641266820187160576> (https://github.com/k1ng0p \"GitHub\")",
+      "icon": "DenyIcon",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://k1ng0p.github.io/Valenced-Plugins-by-k1ng0p/pool/k1ngop.block-detector@1.0.0.zip",
+          "sha256": "2243245212fddfa63ab87a759157eca286d5a24002d943cabe912ab5bd336f50",
+          "size": 20662,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"

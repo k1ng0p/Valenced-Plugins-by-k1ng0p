@@ -1,9 +1,8 @@
 import { lookupModule } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
-import { trace } from './debug'
 import { reportError } from './shared'
 
-export type BlockState = 'unknown' | 'blockedYou' | 'clear'
+type BlockState = 'unknown' | 'blockedYou' | 'clear'
 
 interface DetectionRecord {
 	state: BlockState
@@ -108,7 +107,6 @@ async function fetchState(userId: string): Promise<BlockState> {
 
 function storeState(userId: string, state: BlockState) {
 	const previous = cache.get(userId)?.state
-	trace('detection', `${userId}:${state}`)
 	const resolved = state === 'unknown' && previous ? previous : state
 	cache.set(userId, { state: resolved, checkedAt: Date.now() })
 

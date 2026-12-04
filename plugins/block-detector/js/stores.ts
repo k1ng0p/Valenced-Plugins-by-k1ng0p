@@ -30,15 +30,3 @@ export const getVoiceStateStore = () =>
 		): Record<string, VoiceState> | null
 		getVoiceStateForUser(userId: string): VoiceState | undefined
 	}>
-
-export const getSelectedChannelStore = () =>
-	Stores.SelectedChannelStore as Store<{
-		getChannelId(): string | undefined
-	}>
-
-export const getMessageStore = () =>
-	Stores.MessageStore as Store<{
-		getMessages(channelId: string): {
-			toArray(): { id: string; content?: string; author?: { id: string } }[]
-		}
-	}>

@@ -5,7 +5,7 @@
 	"description": "Shows who has blocked you and warns before you share voice or a group DM with them.",
 	"author": "k1ng_op <641266820187160576> (https://github.com/k1ng0p \"GitHub\")",
 	"icon": "DenyIcon",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"

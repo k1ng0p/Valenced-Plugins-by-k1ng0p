@@ -1,7 +1,6 @@
 import { useReRender } from '@valenced/utils/react'
 import { useEffect } from 'react'
 import { Image, Text } from 'react-native'
-import { trace } from './debug'
 import { ensureDetection, getKnownState, isFresh } from './detection'
 import { getIconAsset, resolveDangerColor } from './icon'
 import { reportError } from './shared'
@@ -33,7 +32,6 @@ export function BlockedBadge({
 	size?: number
 }) {
 	const state = useBlockState(userId)
-	trace('badgeRender', `${userId}:${state}`)
 	if (state !== 'blockedYou') return null
 
 	const assetId = getIconAsset()

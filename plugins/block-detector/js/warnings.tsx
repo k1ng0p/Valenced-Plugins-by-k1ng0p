@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 
 const { AlertActionButton, AlertModal } = Design
 
-export type WarningVariant = 'voiceJoin' | 'voiceLeave' | 'group'
+type WarningVariant = 'voiceJoin' | 'voiceLeave' | 'group'
 
 interface Warning {
 	title: string

@@ -6,7 +6,7 @@ import {
 	ensureDetection,
 	getKnownState,
 	isFresh,
-	onBlockChange,
+	onStateChange,
 } from './detection'
 import { getIconAsset, resolveDangerColor } from './icon'
 import { clearChatBadges, putChatBadges } from './native'
@@ -92,7 +92,13 @@ export function patchChat(cleanup: PluginApi['cleanup']) {
 	}
 
 	cleanup(
-		onBlockChange(() => push(authors.keys())),
+		onStateChange(userId =>
+			push(
+				[...authors]
+					.filter(([, author]) => author === userId)
+					.map(([id]) => id),
+			),
+		),
 		() => {
 			if (!nativeFailed) clearChatBadges()
 		},

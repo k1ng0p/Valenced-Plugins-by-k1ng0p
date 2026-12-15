@@ -1,10 +1,28 @@
 import { getErrorStack } from '@valenced/utils/error'
 import type { PluginApi } from '@valenced/plugins/types'
 
-let plugin: PluginApi['plugin'] | undefined
+export interface BlockedUser {
+	id: string
+	name: string
+	avatar?: string | null
+}
+
+export interface Settings {
+	blockedBy: BlockedUser[]
+	lastScan?: number
+}
+
+export const DefaultSettings: Settings = { blockedBy: [] }
+
+export const sleep = (ms: number) =>
+	new Promise<void>(resolve => setTimeout(resolve, ms))
+
+type ErrorReporter = Pick<PluginApi['plugin'], 'reportError'>
+
+let plugin: ErrorReporter | undefined
 const reportedErrors = new Set<string>()
 
-export function bindPlugin(pluginApi: PluginApi['plugin'] | undefined) {
+export function bindPlugin(pluginApi: ErrorReporter | undefined) {
 	plugin = pluginApi
 	reportedErrors.clear()
 }

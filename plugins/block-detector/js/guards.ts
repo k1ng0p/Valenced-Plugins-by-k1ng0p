@@ -4,7 +4,12 @@ import { withProps } from '@valenced/modules/finders/filters'
 import { instead } from '@valenced/patcher'
 import { detectBlockedUsers, getHttp } from './detection'
 import { reportError } from './shared'
-import { getChannelStore, getUserStore, getVoiceStateStore } from './stores'
+import {
+	getChannelStore,
+	getDisplayName,
+	getUserStore,
+	getVoiceStateStore,
+} from './stores'
 import { confirmBlockedWarning } from './warnings'
 import type { PluginApi } from '@valenced/plugins/types'
 import type { VoiceState } from './stores'
@@ -16,11 +21,6 @@ interface VoiceActions {
 const GroupDmType = 3
 const VoiceChannelTypes = new Set([1, 2, 3, 13])
 const JoinCheckTimeoutMs = 3000
-
-const displayName = (userId: string) => {
-	const user = getUserStore().getUser(userId)
-	return user?.globalName || user?.username || 'Unknown user'
-}
 
 export function guardVoiceAndGroups(cleanup: PluginApi['cleanup']) {
 	const warnedVoice = new Set<string>()
@@ -56,7 +56,7 @@ export function guardVoiceAndGroups(cleanup: PluginApi['cleanup']) {
 
 			if (
 				!blocked.length ||
-				(await confirmBlockedWarning('voiceJoin', blocked.map(displayName)))
+				(await confirmBlockedWarning('voiceJoin', blocked.map(getDisplayName)))
 			)
 				return join()
 		} finally {
@@ -76,7 +76,7 @@ export function guardVoiceAndGroups(cleanup: PluginApi['cleanup']) {
 		)
 			return
 
-		if (await confirmBlockedWarning('voiceLeave', [displayName(userId)]))
+		if (await confirmBlockedWarning('voiceLeave', [getDisplayName(userId)]))
 			voiceActions?.selectVoiceChannel(null)
 	}
 
@@ -88,7 +88,7 @@ export function guardVoiceAndGroups(cleanup: PluginApi['cleanup']) {
 		const blocked = await detectBlockedUsers(recipients)
 		if (!blocked.length) return
 
-		if (await confirmBlockedWarning('group', blocked.map(displayName)))
+		if (await confirmBlockedWarning('group', blocked.map(getDisplayName)))
 			await getHttp().del({
 				url: `/channels/${channelId}`,
 				query: { silent: false },

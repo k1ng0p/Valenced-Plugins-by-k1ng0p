@@ -10,10 +10,16 @@ export interface VoiceState {
 
 export const getUserStore = () =>
 	Stores.UserStore as Store<{
-		getUser(
-			userId: string,
-		): { username: string; globalName?: string } | undefined
+		getUser(userId: string):
+			| {
+					username: string
+					globalName?: string
+					bot?: boolean
+					avatar?: string | null
+			  }
+			| undefined
 		getCurrentUser(): { id: string }
+		getUsers(): Record<string, unknown>
 	}>
 
 export const getChannelStore = () =>
@@ -21,6 +27,7 @@ export const getChannelStore = () =>
 		getChannel(
 			channelId: string,
 		): { type: number; recipients?: string[] } | undefined
+		getSortedPrivateChannels(): { recipients?: string[] }[]
 	}>
 
 export const getVoiceStateStore = () =>
@@ -30,3 +37,18 @@ export const getVoiceStateStore = () =>
 		): Record<string, VoiceState> | null
 		getVoiceStateForUser(userId: string): VoiceState | undefined
 	}>
+
+export const getGuildStore = () =>
+	Stores.GuildStore as Store<{
+		getGuilds(): Record<string, unknown>
+	}>
+
+export const getGuildMemberStore = () =>
+	Stores.GuildMemberStore as Store<{
+		getMemberIds(guildId: string): string[]
+	}>
+
+export function getDisplayName(userId: string) {
+	const user = getUserStore().getUser(userId)
+	return user?.globalName || user?.username || 'Unknown user'
+}

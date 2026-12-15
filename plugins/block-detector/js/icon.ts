@@ -3,17 +3,18 @@ import { Tokens } from '@valenced/discord/common/tokens'
 import { reportError } from './shared'
 
 const IconName = 'DenyIcon'
-const FallbackColor = '#f23f43'
 
 export const getIconAsset = () => getAssetIdByName(IconName, 'png')
 
-export function resolveDangerColor() {
+export function resolveColor(name: string, fallback: string) {
 	try {
-		const token = Tokens.default?.colors?.STATUS_DANGER
+		const token = Tokens.default?.colors?.[name]
 		const color = typeof token === 'string' ? token : token?.resolve?.()
-		return typeof color === 'string' ? color : FallbackColor
+		return typeof color === 'string' ? color : fallback
 	} catch (error) {
 		reportError(error)
-		return FallbackColor
+		return fallback
 	}
 }
+
+export const resolveDangerColor = () => resolveColor('STATUS_DANGER', '#f23f43')

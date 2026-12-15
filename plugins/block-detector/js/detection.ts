@@ -1,6 +1,6 @@
 import { lookupModule } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
-import { reportError } from './shared'
+import { reportError, sleep } from './shared'
 
 type BlockState = 'unknown' | 'blockedYou' | 'clear'
 
@@ -31,11 +31,14 @@ const TtlMs: Record<BlockState, number> = {
 	blockedYou: 60_000,
 }
 const MaxConcurrentRequests = 4
+const MaxRateLimitRetries = 3
+const DefaultRetryAfterMs = 5000
+const MaxRetryAfterMs = 60_000
 
 const cache = new Map<string, DetectionRecord>()
 const inflight = new Map<string, Promise<BlockState>>()
 const queue: QueuedTask[] = []
-const changeListeners = new Set<(userId: string) => void>()
+const stateListeners = new Set<(userId: string, blocked: boolean) => void>()
 
 let http: HttpModule | undefined
 let activeRequests = 0
@@ -48,9 +51,11 @@ export function getHttp() {
 	return http.HTTP
 }
 
-export function onBlockChange(listener: (userId: string) => void) {
-	changeListeners.add(listener)
-	return () => changeListeners.delete(listener)
+export function onStateChange(
+	listener: (userId: string, blocked: boolean) => void,
+) {
+	stateListeners.add(listener)
+	return () => stateListeners.delete(listener)
 }
 
 export function getKnownState(userId: string) {
@@ -89,19 +94,31 @@ function runQueued(task: () => Promise<BlockState>) {
 }
 
 async function fetchState(userId: string): Promise<BlockState> {
-	try {
-		const { body } = await getHttp().get({
-			url: `/users/${userId}/profile`,
-			query: { with_mutual_guilds: false, with_mutual_friends_count: false },
-			oldFormErrors: true,
-		})
+	for (let attempt = 0; ; attempt++) {
+		try {
+			const { body } = await getHttp().get({
+				url: `/users/${userId}/profile`,
+				query: { with_mutual_guilds: false, with_mutual_friends_count: false },
+				oldFormErrors: true,
+			})
 
-		return body?.user_profile == null ? 'blockedYou' : 'clear'
-	} catch (error) {
-		if ((error as { status?: number } | undefined)?.status !== 404)
-			reportError(error)
+			return body?.user_profile == null ? 'blockedYou' : 'clear'
+		} catch (error) {
+			const failure = error as
+				| { status?: number; body?: { retry_after?: number } }
+				| undefined
 
-		return 'unknown'
+			if (failure?.status === 429 && attempt < MaxRateLimitRetries) {
+				const retryAfterMs = (failure.body?.retry_after ?? 0) * 1000
+				await sleep(
+					Math.min(retryAfterMs || DefaultRetryAfterMs, MaxRetryAfterMs),
+				)
+				continue
+			}
+
+			if (failure?.status !== 404) reportError(error)
+			return 'unknown'
+		}
 	}
 }
 
@@ -110,8 +127,9 @@ function storeState(userId: string, state: BlockState) {
 	const resolved = state === 'unknown' && previous ? previous : state
 	cache.set(userId, { state: resolved, checkedAt: Date.now() })
 
-	if ((previous === 'blockedYou') !== (resolved === 'blockedYou'))
-		for (const listener of changeListeners) listener(userId)
+	if (resolved !== 'unknown' && resolved !== previous)
+		for (const listener of stateListeners)
+			listener(userId, resolved === 'blockedYou')
 
 	return resolved
 }
@@ -151,5 +169,5 @@ export function resetDetection() {
 	queue.length = 0
 	cache.clear()
 	inflight.clear()
-	changeListeners.clear()
+	stateListeners.clear()
 }

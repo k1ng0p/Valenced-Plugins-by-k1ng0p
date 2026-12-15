@@ -152,12 +152,14 @@ export function confirmBlockedWarning(
 	variant: WarningVariant,
 	names: string[],
 ) {
-	const { content, ...rest } = Warnings[variant]
+	const warning = Warnings[variant]
 	const verb = names.length === 1 ? 'has' : 'have'
 
 	return confirmAlert(variant, {
-		...rest,
-		content: `${joinNames(names)} ${verb} blocked you. ${content}`,
+		title: warning.title,
+		content: `${joinNames(names)} ${verb} blocked you. ${warning.content}`,
+		confirm: warning.confirm,
+		cancel: warning.cancel,
 	})
 }
 

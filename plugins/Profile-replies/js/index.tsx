@@ -197,6 +197,14 @@ function anchorFor(el: ReturnType<Pill<never>> & object, ref: unknown) {
 	)
 }
 
+function withoutPill<Props extends object>(
+	allProps: Props & { Pill: unknown },
+) {
+	return Object.fromEntries(
+		Object.entries(allProps).filter(([key]) => key !== 'Pill'),
+	) as Props
+}
+
 export default plugin<{ jsonStorage: Settings }>({
 	jsonStorage: {
 		load: true,
@@ -441,10 +449,11 @@ export default plugin<{ jsonStorage: Settings }>({
 		}
 
 		// Renders the client's own pill inside the menu anchor, like Permission Viewer does with role pills.
-		function StatusPillWithMenu({
-			Pill,
-			...props
-		}: StatusPillProps & { Pill: Pill<StatusPillProps> }) {
+		function StatusPillWithMenu(
+			allProps: StatusPillProps & { Pill: Pill<StatusPillProps> },
+		) {
+			const { Pill } = allProps
+			const props = withoutPill<StatusPillProps>(allProps)
 			const el = Pill(props)
 			const activity = props.customStatusActivity
 			const userId = props.user?.id ?? (activity && ownerOf(activity))
@@ -474,10 +483,11 @@ export default plugin<{ jsonStorage: Settings }>({
 			)
 		}
 
-		function BioTextWithMenu({
-			Pill,
-			...props
-		}: BioTextProps & { Pill: Pill<BioTextProps> }) {
+		function BioTextWithMenu(
+			allProps: BioTextProps & { Pill: Pill<BioTextProps> },
+		) {
+			const { Pill } = allProps
+			const props = withoutPill<BioTextProps>(allProps)
 			const el = Pill(props)
 			const { bio, userId } = props
 			const text = bio ? bioText(bio) : ''

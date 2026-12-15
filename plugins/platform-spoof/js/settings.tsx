@@ -119,14 +119,15 @@ export default function SettingsComponent({
 				onChange={select}
 			>
 				{(Object.keys(PlatformRows) as Platform[]).map(value => {
-					const { icon, ...row } = PlatformRows[value]
-					const iconId = getAssetIdByName(icon, 'png')
+					const row = PlatformRows[value]
+					const iconId = getAssetIdByName(row.icon, 'png')
 					return (
 						<TableRadioRow
 							key={value}
 							value={value}
 							icon={iconId && <TableRowAssetIcon id={iconId} />}
-							{...row}
+							label={row.label}
+							subLabel={row.subLabel}
 						/>
 					)
 				})}

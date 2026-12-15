@@ -34,7 +34,7 @@
       "author": "k1ng_op <641266820187160576> (https://github.com/k1ng0p \"GitHub\")",
       "icon": "DenyIcon",
       "channels": {
-        "latest": "1.0.1"
+        "latest": "1.1.1"
       },
       "versions": {
         "1.0.0": {
@@ -54,6 +54,19 @@
           "url": "https://k1ng0p.github.io/Valenced-Plugins-by-k1ng0p/pool/k1ngop.block-detector@1.0.1.zip",
           "sha256": "fffd5119347dadf2d489689a3f7c98eb687be0865455b0994af08208b5cc42da",
           "size": 20616,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.1.1": {
+          "url": "https://k1ng0p.github.io/Valenced-Plugins-by-k1ng0p/pool/k1ngop.block-detector@1.1.1.zip",
+          "sha256": "72ce037e6a8cfc40be29551143d6a7c74fda086fbf132ebde3b749179c65aa67",
+          "size": 23279,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
@@ -415,7 +428,7 @@
       "author": "k1ng_op <641266820187160576> (https://github.com/k1ng0p \"GitHub\")",
       "icon": "ic_swipe_reply_24px",
       "channels": {
-        "latest": "1.1.5"
+        "latest": "1.1.6"
       },
       "versions": {
         "1.0.0": {
@@ -461,6 +474,19 @@
           "url": "https://k1ng0p.github.io/Valenced-Plugins-by-k1ng0p/pool/k1ngop.profile-replies@1.1.5.zip",
           "sha256": "344f45f715cc5f6cbee5b6694611e10ab46fa0e5419a23d192fc14cf15123991",
           "size": 3558,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.1.6": {
+          "url": "https://k1ng0p.github.io/Valenced-Plugins-by-k1ng0p/pool/k1ngop.profile-replies@1.1.6.zip",
+          "sha256": "46855fb6fe8690d31c50b238b78fe5481d972a5a10c5b6a30a4e87d79010f9e8",
+          "size": 4170,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"

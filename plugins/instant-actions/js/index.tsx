@@ -6,8 +6,6 @@ import SettingsPage, { DEFAULTS } from "./settings";
 import type { ReactNode } from "react";
 import type { Settings } from "./settings";
 
-const DEBUG: boolean = false;
-
 interface IntlModule {
 	intl: { string(key: unknown): string };
 	t: Record<string, unknown>;
@@ -19,6 +17,7 @@ const HASH = {
 	removeEmbedsBody: ["vXZ+Fo"],
 	removeAttachmentBody: ["faHmO3"],
 	deleteChannel: ["8D8Rsb"],
+	deletePost: ["nEOg1N"],
 	pinMessage: ["CvQ18w"],
 	unpinMessage: ["Bse+F/"],
 } as const;
@@ -34,7 +33,6 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&
 const strings = new Map<string, string>();
 const templates = new Map<string, RegExp>();
 
-// Intl modules may not all be loaded yet, so keep what was found and rescan only while some hashes are missing.
 function loadStrings() {
 	if (strings.size === ALL_HASHES.length) return;
 
@@ -66,12 +64,15 @@ const matchesTemplate = (text: string, templateHash: string) => {
 	return templates.get(templateHash)?.test(text) ?? false;
 };
 
+const removeRelationship = (p: any) => p?.user?.id && getHttp()?.del({ url: `/users/@me/relationships/${p.user.id}` });
+
 const RULES: { on: keyof Settings; test: (key: string, title: string, content: string) => boolean; rest?: (props: any) => unknown }[] = [
 	{ on: "autoConfirmMessage", test: (_, t) => matchesHash(t, HASH.deleteMessage) },
 	{ on: "autoConfirmEmbed", test: (_, t, c) => matchesHash(t, HASH.removeEmbed) || matchesHash(c, HASH.removeEmbedsBody) },
 	{ on: "autoConfirmAttachment", test: (_, _t, c) => matchesHash(c, HASH.removeAttachmentBody) },
 	{ on: "autoConfirmMaskedLink", test: (k) => k === "masked-link" },
 	{ on: "autoConfirmChannel", test: (_, t) => matchesHash(t, HASH.deleteChannel) },
+	{ on: "autoConfirmPost", test: (_, t) => matchesHash(t, HASH.deletePost) },
 	{
 		on: "autoConfirmServer",
 		test: (k) => k === "guild-action-sheet-leave-server",
@@ -82,26 +83,33 @@ const RULES: { on: keyof Settings; test: (key: string, title: string, content: s
 	{
 		on: "autoConfirmFriend",
 		test: (k) => k === "remove-friend",
-		rest: (p) => p?.user?.id && getHttp()?.del({ url: `/users/@me/relationships/${p.user.id}` }),
+		rest: removeRelationship,
 	},
 	{
 		on: "autoConfirmCancelRequest",
 		test: (k) => k === "cancel-friend-request",
-		rest: (p) => p?.user?.id && getHttp()?.del({ url: `/users/@me/relationships/${p.user.id}` }),
+		rest: removeRelationship,
 	},
 	{ on: "autoConfirmVoiceCall", test: (k) => k === "start-voice-call" },
 	{ on: "autoConfirmPin", test: (_, t) => matchesHash(t, HASH.pinMessage) || matchesHash(t, HASH.unpinMessage) },
 ];
 
-// not part of Valenced's typed Design surface, confirmed on-device via openLazy's props
 interface ConfirmationSheetProps {
 	userId?: string;
 	onSuccess?: () => void;
 }
 
 const SHEET_RULES: { on: keyof Settings; key: string; rest: (props: ConfirmationSheetProps) => unknown }[] = [
-	{ on: "autoConfirmBlock", key: "BlockConfirmationActionSheet", rest: (p) => p.userId && getHttp()?.put({ url: `/users/@me/relationships/${p.userId}`, body: { type: 2 } }) },
-	{ on: "autoConfirmIgnore", key: "IgnoreConfirmationActionSheet", rest: (p) => p.userId && getHttp()?.put({ url: `/users/@me/relationships/${p.userId}/ignore` }) },
+	{
+		on: "autoConfirmBlock",
+		key: "BlockConfirmationActionSheet",
+		rest: (p) => p.userId && getHttp()?.put({ url: `/users/@me/relationships/${p.userId}`, body: { type: 2 } }),
+	},
+	{
+		on: "autoConfirmIgnore",
+		key: "IgnoreConfirmationActionSheet",
+		rest: (p) => p.userId && getHttp()?.put({ url: `/users/@me/relationships/${p.userId}/ignore` }),
+	},
 ];
 
 interface RestAPI {
@@ -151,7 +159,7 @@ const pickConfirm = (buttons: Btn[]) => {
 
 export default plugin({
 	jsonStorage: { default: DEFAULTS, load: true },
-	start({ jsonStorage, cleanup, logger, plugin }) {
+	start({ jsonStorage, cleanup, plugin }) {
 		getHttp();
 		const warmUp = setTimeout(loadStrings, 3000);
 		cleanup(() => clearTimeout(warmUp));
@@ -162,7 +170,15 @@ export default plugin({
 				.catch((e: unknown) => plugin.reportError(e));
 		};
 
-		cleanup(
+		const patch = (apply: () => () => unknown) => {
+			try {
+				cleanup(apply());
+			} catch (e) {
+				plugin.reportError(e);
+			}
+		};
+
+		patch(() =>
 			instead(ActionSheetActionCreators, "openLazy", (args, original) => {
 				const [, key, props] = args;
 				const settings = jsonStorage.cache ?? DEFAULTS;
@@ -171,7 +187,7 @@ export default plugin({
 
 				const sent = rule.rest(props as ConfirmationSheetProps);
 				if (!sent) {
-					if (DEBUG) logger?.log("no id found", rule.on, props ? Object.keys(props) : []);
+					plugin.reportError(new Error(`No id found for ${rule.on}`));
 					return original(...args);
 				}
 
@@ -179,7 +195,7 @@ export default plugin({
 			}),
 		);
 
-		cleanup(
+		patch(() =>
 			instead(AlertActionCreators, "openAlert", (args, original) => {
 				const [key, alert] = args;
 				const settings = jsonStorage.cache ?? DEFAULTS;
@@ -199,7 +215,7 @@ export default plugin({
 				if (rule.rest) {
 					const sent = rule.rest(props);
 					if (sent) return runRest(sent);
-					if (DEBUG) logger?.log("no id found", rule.on, props ? Object.keys(props) : []);
+					plugin.reportError(new Error(`No id found for ${rule.on}`));
 				}
 
 				return original(...args);

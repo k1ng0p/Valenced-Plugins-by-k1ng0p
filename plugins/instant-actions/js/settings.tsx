@@ -10,6 +10,7 @@ export const DEFAULTS = {
 	autoConfirmAttachment: true,
 	autoConfirmMaskedLink: false,
 	autoConfirmChannel: false,
+	autoConfirmPost: false,
 	autoConfirmServer: false,
 	autoConfirmGroup: false,
 	autoConfirmRole: false,
@@ -38,6 +39,7 @@ const GROUPS: { title: string; rows: [key: keyof Settings, label: string, sub: s
 		title: "Servers & Groups",
 		rows: [
 			["autoConfirmChannel", "Channels", "Deletes channels without confirmation", "ChannelListIcon"],
+			["autoConfirmPost", "Forum Posts", "Deletes forum posts and their replies without confirmation", "ForumIcon"],
 			["autoConfirmServer", "Servers", "Leaves servers without confirmation", "ic_leave_24px"],
 			["autoConfirmGroup", "Groups", "Leaves group DMs without confirmation", "GroupIcon"],
 			["autoConfirmRole", "Roles", "Deletes roles without confirmation", "role"],
@@ -65,13 +67,14 @@ export default function SettingsPage({ api }: { api: PluginApi<{ jsonStorage: Se
 				{GROUPS.map((group) => (
 					<Design.TableRowGroup title={group.title} key={group.title}>
 						{group.rows.map(([key, label, sub, icon]) => (
-							<Design.TableSwitchRow
+							<Design.TableCheckboxRow
 								key={key}
 								label={label}
 								subLabel={sub}
 								icon={<Design.TableRow.Icon source={getAssetIdByName(icon)} />}
-								value={settings[key]}
-								onValueChange={(v: boolean) => api.jsonStorage.set({ [key]: v })}
+								value={key}
+								checked={settings[key]}
+								onPress={() => api.jsonStorage.set({ [key]: !settings[key] })}
 							/>
 						))}
 					</Design.TableRowGroup>

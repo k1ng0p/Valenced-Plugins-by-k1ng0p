@@ -72,7 +72,7 @@ let reported = false
 
 function LastSeenText({ children }: { children: string }) {
 	return (
-		<Text variant="text-xs/medium" color="text-muted">
+		<Text variant="body-xs/medium" color="text-muted">
 			{children}
 		</Text>
 	)
@@ -199,7 +199,7 @@ const isPassthrough = (node: ReactNode): node is ReactElement<RowProps> =>
 
 const isNameRow = (element: AnyElement) =>
 	Array.isArray(element.props.children) &&
-	element.props.children[0]?.props?.variant === 'text-md/medium'
+	element.props.children[0]?.props?.variant === 'body-md/medium'
 
 function restoreName(element: AnyElement) {
 	if (!originalChildren.has(element.props)) return

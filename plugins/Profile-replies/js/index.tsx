@@ -16,24 +16,33 @@ import { instead } from '@valenced/patcher'
 import { lookupGeneratedIconComponent } from '@valenced/utils/discord'
 import { cloneElement, createElement, isValidElement } from 'react'
 import { StyleSheet, View } from 'react-native'
+import DestinationSheet from './destination-sheet'
 import ReplySheet from './reply-sheet'
 import SettingsComponent from './settings'
 import type { ComponentProps, FC, ReactElement } from 'react'
 import type { StyleProp, ViewStyle } from 'react-native'
+import type { Entry } from './destination-sheet'
 
 export interface Settings {
 	bio: boolean
 	copy: boolean
+	everyone: boolean
+	pickDestination: boolean
 }
 
 const DefaultSettings: Settings = {
 	bio: true,
 	copy: true,
+	everyone: true,
+	pickDestination: true,
 }
 
 const ALERT_KEY = 'k1ngop.profile-replies'
 const CUSTOM_STATUS = 4
 const MENU_CLOSE_MS = 350
+const GROUP_DM = 3
+const TEXT_CHANNELS = new Set([0, 5])
+const SEND_MESSAGES = 1n << 11n
 
 const VERBS = {
 	reply: 'Replied to',
@@ -76,6 +85,7 @@ interface EmojiSelection {
 }
 
 interface PresenceStore {
+	getUserIds?(): string[]
 	getActivities(userId: string): StatusActivity[]
 }
 
@@ -86,6 +96,33 @@ interface RelationshipStore {
 interface UserStore {
 	getUser(id: string): { globalName?: string; username?: string } | undefined
 	getCurrentUser(): { id: string } | undefined
+}
+
+interface ChannelInfo {
+	id: string
+	name?: string
+	type: number
+	recipients?: string[]
+}
+
+interface GuildStore {
+	getGuild(id: string): unknown
+	getGuilds(): Record<string, { id: string; name: string }>
+}
+
+interface PrivateChannelStore {
+	getChannel(id: string): unknown
+	getSortedPrivateChannels(): ChannelInfo[]
+}
+
+interface GuildChannelStore {
+	getDefaultChannel(guildId: string): unknown
+	getChannels(guildId: string): { SELECTABLE?: { channel: ChannelInfo }[] }
+}
+
+interface PermissionStore {
+	computePermissions(channel: ChannelInfo): bigint
+	can(permission: bigint, channel: ChannelInfo): boolean
 }
 
 interface MessageActions {
@@ -219,6 +256,10 @@ export default plugin<{ jsonStorage: Settings }>({
 			friends?: RelationshipStore
 			messages?: MessageActions
 			channels?: ChannelActions
+			guilds?: GuildStore
+			privateChannels?: PrivateChannelStore
+			guildChannels?: GuildChannelStore
+			permissions?: PermissionStore
 			picker?: EmojiPicker
 		} = {}
 
@@ -238,37 +279,72 @@ export default plugin<{ jsonStorage: Settings }>({
 			getModules(withProps<ChannelActions>('ensurePrivateChannel'), m => {
 				refs.channels ??= m
 			}),
+			getModules(withProps<EmojiPicker>('openEmojiPickerActionSheet'), m => {
+				refs.picker ??= m
+			}),
+			getModules(withProps<GuildStore>('getGuild', 'getGuilds'), m => {
+				refs.guilds ??= m
+			}),
+			getModules(
+				withProps<PrivateChannelStore>(
+					'getSortedPrivateChannels',
+					'getChannel',
+				),
+				m => {
+					refs.privateChannels ??= m
+				},
+			),
+			getModules(
+				withProps<GuildChannelStore>('getChannels', 'getDefaultChannel'),
+				m => {
+					refs.guildChannels ??= m
+				},
+			),
+			getModules(withProps<PermissionStore>('can', 'computePermissions'), m => {
+				refs.permissions ??= m
+			}),
 		)
 
 		// Loaded on first use. The picker is found through the modules it sits between.
 		function resolvePicker() {
-			const { ordered, relative } = withDependencies
+			const { ordered, relative, unordered } = withDependencies
+			const withPicker = withProps<EmojiPicker>('openEmojiPickerActionSheet')
+			const options = { initialize: true } as const
 
-			refs.picker ??= lookupModule(
-				withDependencies<EmojiPicker>(
-					ordered([
-						relative(1),
-						ActionSheetActionCreatorsModuleId,
-						relative(2),
-					]),
-				).and(withProps('openEmojiPickerActionSheet')),
-				{ initialize: true },
-			)[0]
+			// The strict dependency order is tried first. Builds that reorder the
+			// picker's dependencies still depend on the action sheet module.
+			refs.picker ??=
+				lookupModule(
+					withDependencies<EmojiPicker>(
+						ordered([
+							relative(1),
+							ActionSheetActionCreatorsModuleId,
+							relative(2),
+						]),
+					).and(withPicker),
+					options,
+				)[0] ??
+				lookupModule(
+					withDependencies<EmojiPicker>(
+						unordered([ActionSheetActionCreatorsModuleId]),
+					).and(withPicker),
+					options,
+				)[0]
 
 			return refs.picker
 		}
 
+		// Non-friends have presences too, so every known user is searched.
 		const ownerOf = (activity: StatusActivity) =>
-			refs.friends
-				?.getFriendIDs()
-				.find(id =>
+			(refs.presence?.getUserIds?.() ?? refs.friends?.getFriendIDs())?.find(
+				id =>
 					refs.presence
 						?.getActivities(id)
 						?.some(a => a.type === CUSTOM_STATUS && a === activity),
-				)
+			)
 
-		const isFriend = (userId: string) =>
-			!!refs.friends?.getFriendIDs().includes(userId)
+		const canReplyTo = (userId: string) =>
+			enabled('everyone') || !!refs.friends?.getFriendIDs().includes(userId)
 
 		// Own status and bio open their editors on tap, so they get no menu.
 		const isSelf = (userId: string) =>
@@ -286,26 +362,39 @@ export default plugin<{ jsonStorage: Settings }>({
 			return user?.globalName || user?.username || 'user'
 		}
 
-		async function send(target: Target, kind: Kind, body: string) {
+		async function send(
+			target: Target,
+			kind: Kind,
+			body: string,
+			destination?: string,
+		) {
 			try {
 				const { channels, messages } = refs
 
-				if (!channels || !messages)
-					throw new Error(
-						`Missing Discord module: ${channels ? 'sendMessage' : 'ensurePrivateChannel'}`,
-					)
+				if (!messages) throw new Error('Missing Discord module: sendMessage')
 
-				const dm = await channels.ensurePrivateChannel(target.userId)
+				let channelId = destination
+
+				if (!channelId) {
+					if (!channels)
+						throw new Error('Missing Discord module: ensurePrivateChannel')
+
+					const dm = await channels.ensurePrivateChannel(target.userId)
+
+					channelId = typeof dm === 'string' ? dm : dm.id
+				}
+
 				const quote = target.text.replace(/\r?\n/g, '\n> ')
 				const res = await messages.sendMessage(
-					typeof dm === 'string' ? dm : dm.id,
+					channelId,
 					{
 						content: `> -# *${VERBS[kind]} ${nameOf(target.userId)}'s ${target.subject}*\n> ${quote}\n${body}`,
 						tts: false,
 						invalidEmojis: [],
 						validNonShortcutEmojis: [],
 					},
-					true,
+					// A channel that isn't open never becomes ready, so waiting would stall the send.
+					!destination,
 					{ nonce: snowflake() },
 				)
 
@@ -332,9 +421,53 @@ export default plugin<{ jsonStorage: Settings }>({
 					quote: target.text,
 					onSend: reply => {
 						ActionSheetActionCreators.hideActionSheet(ALERT_KEY)
-						send(target, 'reply', reply)
+						deliver(target, 'reply', reply)
 					},
 				},
+			)
+		}
+
+		const groupName = ({ name, recipients = [] }: ChannelInfo) =>
+			name || recipients.map(nameOf).join(', ') || 'Group DM'
+
+		function openDestination(onPick: (channelId?: string) => void) {
+			ActionSheetActionCreators.openLazy(
+				Promise.resolve({ default: DestinationSheet }),
+				ALERT_KEY,
+				{
+					guilds: (): Entry[] =>
+						Object.values(refs.guilds?.getGuilds() ?? {})
+							.map(({ id, name }) => ({ id, name }))
+							.sort((a, b) => a.name.localeCompare(b.name)),
+					groups: (): Entry[] =>
+						(refs.privateChannels?.getSortedPrivateChannels() ?? [])
+							.filter(c => c.type === GROUP_DM)
+							.map(c => ({ id: c.id, name: groupName(c) })),
+					channels: (guildId: string): Entry[] =>
+						(refs.guildChannels?.getChannels(guildId).SELECTABLE ?? [])
+							.map(({ channel }) => channel)
+							.filter(
+								c =>
+									TEXT_CHANNELS.has(c.type) &&
+									refs.permissions?.can(SEND_MESSAGES, c) !== false,
+							)
+							.map(c => ({ id: c.id, name: c.name ?? c.id })),
+					onPick: (channelId?: string) => {
+						ActionSheetActionCreators.hideActionSheet(ALERT_KEY)
+						onPick(channelId)
+					},
+				},
+			)
+		}
+
+		// The sheet that collected the text is still closing, so the next one waits for it.
+		function deliver(target: Target, kind: Kind, body: string) {
+			if (!enabled('pickDestination')) return send(target, kind, body)
+
+			clearTimeout(pendingSheet)
+			pendingSheet = setTimeout(
+				() => openDestination(channelId => send(target, kind, body, channelId)),
+				MENU_CLOSE_MS,
 			)
 		}
 
@@ -354,7 +487,7 @@ export default plugin<{ jsonStorage: Settings }>({
 							})
 
 						ActionSheetActionCreators.hideActionSheet()
-						send(target, 'react', emoji)
+						deliver(target, 'react', emoji)
 					},
 					pickerIntention: 0,
 					reactionType: 0,
@@ -365,10 +498,10 @@ export default plugin<{ jsonStorage: Settings }>({
 			}
 		}
 
-		// Closing the menu hides action sheets, so the picker has to wait for it.
-		let pendingReact: ReturnType<typeof setTimeout> | undefined
+		// Closing a sheet hides action sheets, so the next one has to wait for it.
+		let pendingSheet: ReturnType<typeof setTimeout> | undefined
 
-		cleanup(() => clearTimeout(pendingReact))
+		cleanup(() => clearTimeout(pendingSheet))
 
 		let ReactionIcon: ReturnType<typeof lookupGeneratedIconComponent>
 		let ReplyIcon: ReturnType<typeof lookupGeneratedIconComponent>
@@ -414,8 +547,8 @@ export default plugin<{ jsonStorage: Settings }>({
 										label: 'React',
 										IconComponent: ReactionIcon,
 										action: () => {
-											clearTimeout(pendingReact)
-											pendingReact = setTimeout(
+											clearTimeout(pendingSheet)
+											pendingSheet = setTimeout(
 												() => openReact(target),
 												MENU_CLOSE_MS,
 											)
@@ -457,7 +590,7 @@ export default plugin<{ jsonStorage: Settings }>({
 			const el = Pill(props)
 			const activity = props.customStatusActivity
 			const userId = props.user?.id ?? (activity && ownerOf(activity))
-			const reply = !!userId && isFriend(userId)
+			const reply = !!userId && canReplyTo(userId)
 			const copy = enabled('copy')
 
 			if (
@@ -491,7 +624,7 @@ export default plugin<{ jsonStorage: Settings }>({
 			const el = Pill(props)
 			const { bio, userId } = props
 			const text = bio ? bioText(bio) : ''
-			const reply = !!text && !!userId && enabled('bio') && isFriend(userId)
+			const reply = !!text && !!userId && enabled('bio') && canReplyTo(userId)
 			const copy = enabled('copy')
 
 			if (

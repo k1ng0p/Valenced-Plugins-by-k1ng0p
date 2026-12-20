@@ -13,7 +13,7 @@ export default function SettingsComponent({
 	api: { jsonStorage: storage },
 }: SettingComponentProps) {
 	const { TableRowGroup, TableSwitchRow } = Design
-	const { bio, copy } = storage.use()!
+	const { bio, copy, everyone, pickDestination } = storage.use()!
 
 	return (
 		<Page>
@@ -31,6 +31,20 @@ export default function SettingsComponent({
 					subLabel="Add a Copy option to every user's status and bio menu."
 					value={copy ?? true}
 					onValueChange={copy => storage.set({ copy })}
+				/>
+				<TableSwitchRow
+					icon={<TableRowAssetIcon name="GroupIcon" />}
+					label="React and reply to everyone"
+					subLabel="Remove the friends-only limit on statuses and bios."
+					value={everyone ?? true}
+					onValueChange={everyone => storage.set({ everyone })}
+				/>
+				<TableSwitchRow
+					icon={<TableRowAssetIcon name="ArrowAngleRightUpIcon" />}
+					label="Choose where to send"
+					subLabel="Pick their DM, a server channel or a group DM. Off sends to their DM."
+					value={pickDestination ?? true}
+					onValueChange={pickDestination => storage.set({ pickDestination })}
 				/>
 			</TableRowGroup>
 		</Page>

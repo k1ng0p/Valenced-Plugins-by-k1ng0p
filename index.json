@@ -430,7 +430,7 @@
       "author": "k1ng_op <641266820187160576> (https://github.com/k1ng0p \"GitHub\")",
       "icon": "ic_swipe_reply_24px",
       "channels": {
-        "latest": "1.1.6"
+        "latest": "1.2.0"
       },
       "versions": {
         "1.0.0": {
@@ -489,6 +489,19 @@
           "url": "https://k1ng0p.github.io/Valenced-Plugins-by-k1ng0p/pool/k1ngop.profile-replies@1.1.6.zip",
           "sha256": "46855fb6fe8690d31c50b238b78fe5481d972a5a10c5b6a30a4e87d79010f9e8",
           "size": 4170,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.2.0": {
+          "url": "https://k1ng0p.github.io/Valenced-Plugins-by-k1ng0p/pool/k1ngop.profile-replies@1.2.0.zip",
+          "sha256": "5d539fb76c77a3f5bb6c8f747d4a41e9de018924b96ee961f56ecc52f59a7a6e",
+          "size": 4521,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
